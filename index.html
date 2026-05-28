@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UATX UTM Link Builder</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #F5F5F3; color: #1a1a1a; min-height: 100vh; padding: 2rem 1rem; }
+  .page { max-width: 820px; margin: 0 auto; }
+  .page-header { margin-bottom: 1.5rem; }
+  .page-header h1 { font-size: 22px; font-weight: 600; }
+  .page-header p { font-size: 14px; color: #666; margin-top: 4px; }
+  .card { background: #fff; border: 1px solid #E0E0DC; border-radius: 12px; overflow: hidden; margin-bottom: 1.5rem; }
+  .card-header { padding: 1rem 1.25rem; border-bottom: 1px solid #E0E0DC; }
+  .card-header h2 { font-size: 15px; font-weight: 600; }
+  .card-header p { font-size: 13px; color: #666; margin-top: 3px; }
+  .fields { padding: 1.25rem; display: grid; gap: 16px; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 520px) { .row-2 { grid-template-columns: 1fr; } }
+  .field { display: grid; gap: 6px; position: relative; }
+  .field label { font-size: 12px; font-weight: 600; color: #555; text-transform: uppercase; letter-spacing: 0.04em; display: flex; align-items: center; gap: 6px; }
+  .req { background: #DDEEFF; color: #1850A0; font-size: 10px; padding: 1px 6px; border-radius: 4px; font-weight: 600; }
+  .opt { background: #F0F0EE; color: #888; font-size: 10px; padding: 1px 6px; border-radius: 4px; font-weight: 600; }
+  .hint { font-size: 11px; color: #999; }
+  input[type="url"], input[type="text"] { width: 100%; padding: 8px 10px; border: 1px solid #D0D0CC; border-radius: 8px; font-size: 14px; font-family: inherit; background: #fff; color: #1a1a1a; outline: none; }
+  input[type="url"]:focus, input[type="text"]:focus { border-color: #1850A0; box-shadow: 0 0 0 3px rgba(24,80,160,0.1); }
+
+  /* Custom searchable select */
+  .cs-wrapper { position: relative; }
+  .cs-trigger { width: 100%; padding: 8px 10px; border: 1px solid #D0D0CC; border-radius: 8px; font-size: 14px; font-family: inherit; background: #fff; cursor: pointer; display: flex; align-items: center; justify-content: space-between; min-height: 38px; user-select: none; }
+  .cs-trigger:hover { border-color: #b0b0aa; }
+  .cs-trigger.open { border-color: #1850A0; box-shadow: 0 0 0 3px rgba(24,80,160,0.1); border-radius: 8px 8px 0 0; }
+  .cs-value { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cs-value.placeholder { color: #aaa; }
+  .cs-chevron { flex-shrink: 0; margin-left: 8px; transition: transform 0.15s; }
+  .cs-trigger.open .cs-chevron { transform: rotate(180deg); }
+  .cs-dropdown { position: absolute; top: 100%; left: 0; right: 0; background: #fff; border: 1px solid #1850A0; border-top: none; border-radius: 0 0 8px 8px; box-shadow: 0 6px 16px rgba(0,0,0,0.1); z-index: 100; display: none; overflow: hidden; }
+  .cs-dropdown.open { display: block; }
+  .cs-search-wrap { padding: 8px; border-bottom: 1px solid #E0E0DC; background: #F9F9F7; }
+  .cs-search { width: 100%; padding: 6px 10px; border: 1px solid #D0D0CC; border-radius: 6px; font-size: 13px; outline: none; background: #fff; font-family: inherit; color: #1a1a1a; }
+  .cs-search:focus { border-color: #1850A0; }
+  .cs-list { max-height: 220px; overflow-y: auto; }
+  .cs-group-label { padding: 6px 10px 3px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #aaa; background: #F9F9F7; }
+  .cs-option { padding: 7px 10px; font-size: 13px; cursor: pointer; color: #1a1a1a; }
+  .cs-option:hover { background: #F0F4FF; color: #1850A0; }
+  .cs-option.selected { color: #1850A0; font-weight: 500; background: #F0F4FF; }
+  .cs-option.hidden, .cs-group-label.hidden { display: none; }
+  .cs-no-results { padding: 10px; font-size: 13px; color: #aaa; text-align: center; display: none; }
+
+  .output-section { border-top: 1px solid #E0E0DC; padding: 1.25rem; background: #F9F9F7; }
+  .output-label { font-size: 12px; font-weight: 600; color: #555; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px; }
+  .url-box { background: #fff; border: 1px solid #D0D0CC; border-radius: 8px; padding: 10px 12px; font-family: "SF Mono", "Fira Code", "Consolas", monospace; font-size: 12px; word-break: break-all; min-height: 44px; line-height: 1.7; color: #1a1a1a; }
+  .url-box.empty { color: #aaa; font-family: inherit; font-size: 13px; }
+  .url-source { color: #1850A0; }
+  .url-medium { color: #0F6E56; }
+  .url-campaign { color: #993C1D; }
+  .url-content { color: #993356; }
+  .actions { display: flex; gap: 8px; margin-top: 10px; }
+  .btn { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 7px 14px; cursor: pointer; border-radius: 8px; font-family: inherit; font-weight: 500; border: 1px solid #D0D0CC; background: #fff; color: #1a1a1a; }
+  .btn:hover { background: #F5F5F3; }
+  .btn-primary.copied { border-color: #0F6E56; color: #0F6E56; }
+
+  .ref-cols { display: grid; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 520px) { .ref-cols { grid-template-columns: 1fr; } }
+  .ref-col { padding: 1rem 1.25rem; }
+  .ref-col:first-child { border-right: 1px solid #E0E0DC; }
+  .ref-col h3 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #888; margin-bottom: 10px; }
+  .ref-col h4 { font-size: 11px; font-weight: 600; color: #555; margin: 14px 0 8px; }
+  .ref-item { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+  .tag { font-family: "SF Mono", "Fira Code", monospace; font-size: 11px; padding: 2px 7px; border-radius: 4px; white-space: nowrap; flex-shrink: 0; }
+  .tag-source { background: #DDEEFF; color: #1850A0; }
+  .tag-medium { background: #E1F5EE; color: #0F6E56; }
+  .tag-campaign { background: #FAE6DC; color: #993C1D; }
+  .ref-item p { font-size: 12px; color: #666; line-height: 1.4; padding-top: 2px; }
+  .campaign-examples { padding: 1rem 1.25rem; border-top: 1px solid #E0E0DC; }
+  .campaign-examples h3 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #888; margin-bottom: 10px; }
+  .ex-row { display: grid; grid-template-columns: 110px 1fr; gap: 12px; margin-bottom: 6px; font-size: 12px; align-items: baseline; }
+  .ex-row .dept { color: #888; font-weight: 600; }
+  .ex-row code { font-family: "SF Mono", "Fira Code", monospace; font-size: 11px; color: #993C1D; background: #FAE6DC; padding: 1px 6px; border-radius: 4px; }
+  .rules { padding: 1rem 1.25rem; border-top: 1px solid #E0E0DC; }
+  .rules h3 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #888; margin-bottom: 10px; }
+  .rule { display: flex; gap: 8px; margin-bottom: 7px; font-size: 13px; color: #555; line-height: 1.5; }
+  .rule::before { content: "·"; color: #aaa; flex-shrink: 0; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="page-header">
+    <h1>UATX UTM link builder</h1>
+    <p>University-wide. Prefix your campaign name with the department. Use approved sources and mediums throughout.</p>
+  </div>
+
+  <div class="card">
+    <div class="fields">
+      <div class="field">
+        <label>Base URL <span class="req">required</span></label>
+        <input type="url" id="base" placeholder="https://uaustin.org/apply" />
+        <p class="hint">Must point to a page on uaustin.org for tracking to work.</p>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Source <span class="req">required</span></label>
+          <div class="cs-wrapper">
+            <div class="cs-trigger" id="source-trigger" tabindex="0">
+              <span class="cs-value placeholder" id="source-display">Select a source...</span>
+              <svg class="cs-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 5L7 9L11 5" stroke="#888" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <div class="cs-dropdown" id="source-dropdown">
+              <div class="cs-search-wrap"><input type="text" class="cs-search" id="source-search" placeholder="Search sources..." /></div>
+              <div class="cs-list" id="source-list"></div>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label>Medium <span class="req">required</span></label>
+          <div class="cs-wrapper">
+            <div class="cs-trigger" id="medium-trigger" tabindex="0">
+              <span class="cs-value placeholder" id="medium-display">Select a medium...</span>
+              <svg class="cs-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 5L7 9L11 5" stroke="#888" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <div class="cs-dropdown" id="medium-dropdown">
+              <div class="cs-search-wrap"><input type="text" class="cs-search" id="medium-search" placeholder="Search mediums..." /></div>
+              <div class="cs-list" id="medium-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Department prefix <span class="opt">optional</span></label>
+          <div class="cs-wrapper">
+            <div class="cs-trigger" id="dept-trigger" tabindex="0">
+              <span class="cs-value placeholder" id="dept-display">No prefix</span>
+              <svg class="cs-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 5L7 9L11 5" stroke="#888" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <div class="cs-dropdown" id="dept-dropdown">
+              <div class="cs-search-wrap"><input type="text" class="cs-search" id="dept-search" placeholder="Search departments..." /></div>
+              <div class="cs-list" id="dept-list"></div>
+            </div>
+          </div>
+          <p class="hint">Prepended to campaign name. Makes filtering in GA4 easy.</p>
+        </div>
+        <div class="field">
+          <label>Campaign name <span class="req">required</span></label>
+          <input type="text" id="campaign" placeholder="fall2026_apps" />
+          <p class="hint">Lowercase, underscores only. Always include a season or year.</p>
+        </div>
+      </div>
+      <div class="field">
+        <label>Content <span class="opt">optional</span></label>
+        <input type="text" id="content" placeholder="story_swipeup" />
+        <p class="hint">Distinguishes multiple links in the same campaign: bio_link, story_swipeup, email_cta, header_button.</p>
+      </div>
+    </div>
+    <div class="output-section">
+      <p class="output-label">Generated URL</p>
+      <div class="url-box empty" id="output">Fill in the fields above to generate your link.</div>
+      <div class="actions">
+        <button class="btn btn-primary" id="copy-btn" onclick="copyUrl()">&#x2398; Copy URL</button>
+        <button class="btn" onclick="resetForm()">&#x21BA; Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2>Approved values reference</h2>
+      <p>If a source or medium you need is not in the list, bring it to comms before using it free-form.</p>
+    </div>
+    <div class="ref-cols">
+      <div class="ref-col">
+        <h3>Sources</h3>
+        <h4>Social (organic)</h4>
+        <div class="ref-item"><span class="tag tag-source">instagram</span><p>Instagram organic posts, bio link</p></div>
+        <div class="ref-item"><span class="tag tag-source">facebook</span><p>Facebook posts and groups</p></div>
+        <div class="ref-item"><span class="tag tag-source">x</span><p>X (formerly Twitter) posts</p></div>
+        <div class="ref-item"><span class="tag tag-source">linkedin</span><p>LinkedIn organic posts</p></div>
+        <div class="ref-item"><span class="tag tag-source">tiktok</span><p>TikTok organic posts</p></div>
+        <div class="ref-item"><span class="tag tag-source">youtube</span><p>YouTube video descriptions</p></div>
+        <div class="ref-item"><span class="tag tag-source">threads</span><p>Threads organic posts</p></div>
+
+        <h4>Email / Newsletter</h4>
+        <div class="ref-item"><span class="tag tag-source">substack</span><p>Substack newsletter links</p></div>
+        <div class="ref-item"><span class="tag tag-source">newsletter</span><p>External newsletter placements</p></div>
+        <div class="ref-item"><span class="tag tag-source">hubspot</span><p>HubSpot sends (admissions, giving)</p></div>
+        <div class="ref-item"><span class="tag tag-source">internal-email</span><p>Internal university list sends</p></div>
+
+        <h4>Paid</h4>
+        <div class="ref-item"><span class="tag tag-source">meta</span><p>Meta paid ads (FB + IG)</p></div>
+        <div class="ref-item"><span class="tag tag-source">google</span><p>Google paid search</p></div>
+        <div class="ref-item"><span class="tag tag-source">bing</span><p>Microsoft Bing paid search</p></div>
+        <div class="ref-item"><span class="tag tag-source">linkedin-ads</span><p>LinkedIn paid ads</p></div>
+        <div class="ref-item"><span class="tag tag-source">tiktok-ads</span><p>TikTok paid ads</p></div>
+        <div class="ref-item"><span class="tag tag-source">x-ads</span><p>X (Twitter) paid ads</p></div>
+        <div class="ref-item"><span class="tag tag-source">youtube-ads</span><p>YouTube paid ads</p></div>
+
+        <h4>Events / Admissions</h4>
+        <div class="ref-item"><span class="tag tag-source">eventbrite</span><p>Eventbrite event listing pages</p></div>
+        <div class="ref-item"><span class="tag tag-source">swoogo</span><p>Swoogo event registration pages</p></div>
+        <div class="ref-item"><span class="tag tag-source">element-451</span><p>Element 451 admissions platform</p></div>
+      </div>
+
+      <div class="ref-col">
+        <h3>Mediums</h3>
+        <div class="ref-item"><span class="tag tag-medium">organic-social</span><p>Organic social on any platform</p></div>
+        <div class="ref-item"><span class="tag tag-medium">paid-social</span><p>Paid social on any platform</p></div>
+        <div class="ref-item"><span class="tag tag-medium">email</span><p>Email campaigns of any kind</p></div>
+        <div class="ref-item"><span class="tag tag-medium">cpc</span><p>Cost-per-click paid search</p></div>
+        <div class="ref-item"><span class="tag tag-medium">referral</span><p>Links from other websites</p></div>
+        <div class="ref-item"><span class="tag tag-medium">print</span><p>QR codes, direct mail, physical</p></div>
+        <div class="ref-item"><span class="tag tag-medium">sms</span><p>Text message campaigns</p></div>
+        <div class="ref-item"><span class="tag tag-medium">event</span><p>Event registration platforms</p></div>
+
+        <h3 style="margin-top: 24px;">Department prefixes</h3>
+        <div class="ref-item"><span class="tag tag-campaign">admissions</span><p>Admissions office campaigns</p></div>
+        <div class="ref-item"><span class="tag tag-campaign">events</span><p>Speaker series, lectures, conferences</p></div>
+        <div class="ref-item"><span class="tag tag-campaign">giving</span><p>Development and fundraising</p></div>
+        <div class="ref-item"><span class="tag tag-campaign">academic</span><p>Academic departments and programs</p></div>
+        <div class="ref-item"><span class="tag tag-campaign">comms</span><p>Institutional communications</p></div>
+        <div class="ref-item"><span class="tag tag-campaign">student-life</span><p>Student life and housing</p></div>
+        <div class="ref-item"><span class="tag tag-campaign">athletics</span><p>Athletics and recreation</p></div>
+      </div>
+    </div>
+
+    <div class="campaign-examples">
+      <h3>Campaign name examples by department</h3>
+      <div class="ex-row"><span class="dept">Admissions</span><code>admissions_fall2026_apps</code></div>
+      <div class="ex-row"><span class="dept">Admissions</span><code>admissions_ed_deadline_2026</code></div>
+      <div class="ex-row"><span class="dept">Admissions</span><code>admissions_virtual_tour_spring26</code></div>
+      <div class="ex-row"><span class="dept">Events</span><code>events_pakaluk_lecture_2026</code></div>
+      <div class="ex-row"><span class="dept">Events</span><code>events_founders_day_2026</code></div>
+      <div class="ex-row"><span class="dept">Events</span><code>events_commencement_2026</code></div>
+      <div class="ex-row"><span class="dept">Giving</span><code>giving_year_end_2026</code></div>
+      <div class="ex-row"><span class="dept">Giving</span><code>giving_giving_tuesday_2026</code></div>
+      <div class="ex-row"><span class="dept">Academic</span><code>academic_summer_seminar_2026</code></div>
+      <div class="ex-row"><span class="dept">Comms</span><code>comms_brand_launch_2026</code></div>
+    </div>
+
+    <div class="rules">
+      <h3>Naming rules</h3>
+      <div class="rule">All values must be lowercase, no exceptions.</div>
+      <div class="rule">Use underscores between words in campaign names. No spaces, no plus signs.</div>
+      <div class="rule">Campaign names should include a season or year: fall2026, spring26, summer2026.</div>
+      <div class="rule">Prefix campaign names with the department so GA4 can filter cleanly by team.</div>
+      <div class="rule">Never use a Meta ad ID, numeric string, or placeholder like "campaign_name" as a campaign value.</div>
+      <div class="rule">The destination URL must be on uaustin.org for GA4 to track the visit.</div>
+      <div class="rule">If a source or medium you need is not in the list, bring it to comms before using it free-form.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SOURCE_GROUPS = [
+  { group: 'Social (organic)', options: ['instagram','facebook','x','linkedin','tiktok','youtube','threads'] },
+  { group: 'Email / Newsletter', options: ['substack','newsletter','hubspot','internal-email'] },
+  { group: 'Paid', options: ['meta','google','bing','linkedin-ads','tiktok-ads','x-ads','youtube-ads'] },
+  { group: 'Events / Admissions', options: ['eventbrite','swoogo','element-451'] },
+];
+
+const MEDIUM_OPTIONS = [
+  { value: 'organic-social', label: 'organic-social' },
+  { value: 'paid-social', label: 'paid-social' },
+  { value: 'email', label: 'email' },
+  { value: 'cpc', label: 'cpc (paid search)' },
+  { value: 'referral', label: 'referral' },
+  { value: 'print', label: 'print' },
+  { value: 'sms', label: 'sms' },
+  { value: 'event', label: 'event' },
+];
+
+const DEPT_OPTIONS = [
+  { value: '', label: 'No prefix' },
+  { value: 'admissions', label: 'admissions' },
+  { value: 'events', label: 'events' },
+  { value: 'giving', label: 'giving' },
+  { value: 'academic', label: 'academic' },
+  { value: 'comms', label: 'comms' },
+  { value: 'student-life', label: 'student-life' },
+  { value: 'athletics', label: 'athletics' },
+];
+
+class SearchableSelect {
+  constructor({ triggerId, dropdownId, searchId, listId, displayId, groups, options, placeholder, defaultLabel, onChange }) {
+    this.trigger      = document.getElementById(triggerId);
+    this.dropdown     = document.getElementById(dropdownId);
+    this.search       = document.getElementById(searchId);
+    this.list         = document.getElementById(listId);
+    this.display      = document.getElementById(displayId);
+    this.value        = '';
+    this.placeholder  = placeholder || 'Select...';
+    this.defaultLabel = defaultLabel || placeholder || 'Select...';
+    this.onChange     = onChange;
+
+    if (groups) this.buildGrouped(groups);
+    else if (options) this.buildFlat(options);
+
+    this.trigger.addEventListener('click', () => this.toggle());
+    this.trigger.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.toggle(); }
+    });
+    this.search.addEventListener('input', () => this.filter());
+    this.list.addEventListener('click', e => {
+      const opt = e.target.closest('.cs-option');
+      if (opt) this.select(opt.dataset.value, opt.dataset.label);
+    });
+    document.addEventListener('click', e => {
+      if (!this.trigger.closest('.cs-wrapper').contains(e.target)) this.close();
+    });
+  }
+
+  buildGrouped(groups) {
+    let html = '';
+    for (const g of groups) {
+      html += `<div class="cs-group-label">${g.group}</div>`;
+      for (const o of g.options) {
+        const v = typeof o === 'object' ? o.value : o;
+        const l = typeof o === 'object' ? (o.label || o.value) : o;
+        html += `<div class="cs-option" data-value="${v}" data-label="${l}">${l}</div>`;
+      }
+    }
+    this.list.innerHTML = html;
+  }
+
+  buildFlat(options) {
+    let html = '';
+    for (const o of options) {
+      const v = typeof o === 'object' ? o.value : o;
+      const l = typeof o === 'object' ? (o.label || o.value) : o;
+      html += `<div class="cs-option" data-value="${v}" data-label="${l}">${l}</div>`;
+    }
+    this.list.innerHTML = html;
+  }
+
+  toggle() { this.dropdown.classList.contains('open') ? this.close() : this.open(); }
+
+  open() {
+    this.trigger.classList.add('open');
+    this.dropdown.classList.add('open');
+    this.search.value = '';
+    this.filter();
+    setTimeout(() => this.search.focus(), 30);
+  }
+
+  close() {
+    this.trigger.classList.remove('open');
+    this.dropdown.classList.remove('open');
+  }
+
+  filter() {
+    const q = this.search.value.toLowerCase().trim();
+    const opts = this.list.querySelectorAll('.cs-option');
+    opts.forEach(o => o.classList.toggle('hidden', q !== '' && !o.dataset.label.toLowerCase().includes(q)));
+    this.list.querySelectorAll('.cs-group-label').forEach(gl => {
+      let next = gl.nextElementSibling;
+      let visible = false;
+      while (next && !next.classList.contains('cs-group-label')) {
+        if (!next.classList.contains('hidden')) visible = true;
+        next = next.nextElementSibling;
+      }
+      gl.classList.toggle('hidden', !visible);
+    });
+    let nr = this.list.querySelector('.cs-no-results');
+    if (!nr) { nr = document.createElement('div'); nr.className = 'cs-no-results'; nr.textContent = 'No matches'; this.list.appendChild(nr); }
+    const anyVisible = [...opts].some(o => !o.classList.contains('hidden'));
+    nr.style.display = anyVisible ? 'none' : 'block';
+  }
+
+  select(value, label) {
+    this.value = value;
+    this.display.textContent = label || value || this.defaultLabel;
+    this.display.classList.toggle('placeholder', !value);
+    this.list.querySelectorAll('.cs-option').forEach(o => o.classList.toggle('selected', o.dataset.value === value));
+    this.close();
+    this.onChange(value);
+  }
+
+  getValue() { return this.value; }
+
+  reset() {
+    this.value = '';
+    this.display.textContent = this.defaultLabel;
+    this.display.classList.add('placeholder');
+    this.list.querySelectorAll('.cs-option').forEach(o => o.classList.remove('selected'));
+  }
+}
+
+const sourceSelect = new SearchableSelect({
+  triggerId: 'source-trigger', dropdownId: 'source-dropdown',
+  searchId: 'source-search', listId: 'source-list', displayId: 'source-display',
+  groups: SOURCE_GROUPS, placeholder: 'Select a source...', onChange: update,
+});
+
+const mediumSelect = new SearchableSelect({
+  triggerId: 'medium-trigger', dropdownId: 'medium-dropdown',
+  searchId: 'medium-search', listId: 'medium-list', displayId: 'medium-display',
+  options: MEDIUM_OPTIONS, placeholder: 'Select a medium...', onChange: update,
+});
+
+const deptSelect = new SearchableSelect({
+  triggerId: 'dept-trigger', dropdownId: 'dept-dropdown',
+  searchId: 'dept-search', listId: 'dept-list', displayId: 'dept-display',
+  options: DEPT_OPTIONS, placeholder: 'No prefix', defaultLabel: 'No prefix', onChange: update,
+});
+
+document.getElementById('campaign').addEventListener('input', function() {
+  const s = this.value.toLowerCase().replace(/ /g, '_');
+  if (this.value !== s) this.value = s;
+  update();
+});
+document.getElementById('content').addEventListener('input', update);
+document.getElementById('base').addEventListener('input', update);
+
+function update() {
+  const base    = document.getElementById('base').value.trim();
+  const source  = sourceSelect.getValue();
+  const medium  = mediumSelect.getValue();
+  const dept    = deptSelect.getValue();
+  const campRaw = document.getElementById('campaign').value.trim();
+  const content = document.getElementById('content').value.trim().toLowerCase().replace(/ /g, '_');
+
+  let campaign = campRaw;
+  if (dept && campRaw && !campRaw.startsWith(dept + '_')) campaign = dept + '_' + campRaw;
+
+  const out = document.getElementById('output');
+  if (!base || !source || !medium || !campRaw) {
+    out.className = 'url-box empty';
+    out.innerHTML = (!base && !source && !medium && !campRaw)
+      ? 'Fill in the fields above to generate your link.'
+      : 'Complete all required fields to generate your link.';
+    return;
+  }
+  const sep = base.includes('?') ? '&' : '?';
+  const params = [
+    `utm_source=<span class="url-source">${source}</span>`,
+    `utm_medium=<span class="url-medium">${medium}</span>`,
+    `utm_campaign=<span class="url-campaign">${campaign}</span>`,
+  ];
+  if (content) params.push(`utm_content=<span class="url-content">${content}</span>`);
+  out.className = 'url-box';
+  out.innerHTML = base + sep + params.join('&');
+}
+
+function copyUrl() {
+  const out = document.getElementById('output');
+  if (out.classList.contains('empty')) return;
+  navigator.clipboard.writeText(out.innerText || out.textContent).then(() => {
+    const btn = document.getElementById('copy-btn');
+    btn.textContent = '\u2713 Copied';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.innerHTML = '&#x2398; Copy URL'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+function resetForm() {
+  sourceSelect.reset();
+  mediumSelect.reset();
+  deptSelect.reset();
+  ['campaign','content','base'].forEach(id => document.getElementById(id).value = '');
+  const out = document.getElementById('output');
+  out.className = 'url-box empty';
+  out.innerHTML = 'Fill in the fields above to generate your link.';
+}
+</script>
+</body>
+</html>
